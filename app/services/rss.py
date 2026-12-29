@@ -1,6 +1,7 @@
 import asyncio
+import calendar
 import logging
-from typing import TypedDict
+from typing import NotRequired, TypedDict
 
 import feedparser
 import httpx
@@ -18,6 +19,7 @@ class RawStory(TypedDict):
     url: str
     published: str | None
     body: str  # scraped article text; empty until filled by scraper
+    published_ts: NotRequired[float | None]  # epoch of `published`; None if the feed gave none
 
 
 async def _fetch_feed(client: httpx.AsyncClient, source: dict) -> list[RawStory]:
@@ -44,6 +46,7 @@ async def _fetch_feed(client: httpx.AsyncClient, source: dict) -> list[RawStory]
                     url=entry.get("link", ""),
                     published=entry.get("published", None),
                     body=feed_body,
+                    published_ts=_published_ts(entry),
                 )
             )
         logger.info("Fetched %d stories from %s", len(stories), source["outlet"])
@@ -51,6 +54,12 @@ async def _fetch_feed(client: httpx.AsyncClient, source: dict) -> list[RawStory]
     except Exception as exc:
         logger.warning("Failed to fetch %s: %s", source["outlet"], exc)
         return []
+
+
+def _published_ts(entry) -> float | None:
+    """Epoch seconds of the feed's published date, or None if absent."""
+    parsed = entry.get("published_parsed")
+    return calendar.timegm(parsed) if parsed else None
 
 
 def _clean_summary(raw: str) -> str:
