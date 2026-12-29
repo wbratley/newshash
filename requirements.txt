@@ -8,3 +8,5 @@ pydantic-settings>=2.3.0
 python-dotenv>=1.0.0
 jinja2>=3.1.0
 trafilatura>=2.0.0
+# Optional — local embeddings for scripts/search_news.py --semantic:
+sentence-transformers>=3.0.0
