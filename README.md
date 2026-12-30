@@ -19,3 +19,31 @@ New stories are generated once per day
 | Daily Express | right |
 | The Spectator | right |
 
+## Searching the feeds (local)
+
+Ad-hoc search across all live feeds — no server, no API keys:
+
+```bash
+python scripts/search_news.py "your topic" [--limit 10] [--semantic]
+python scripts/search_news.py "your topic" --by-outlet
+```
+
+Fetches every feed, clusters articles that cover the same event, then prints
+the clusters most related to the topic (headlines, outlets, links), best first.
+
+`--by-outlet` regroups the matched set per outlet instead: what each paper is
+reporting on the topic, left → right, including outlets with no matching
+coverage (absence is signal too). `--max-per-outlet` caps headlines per outlet.
+
+Two ranking modes — pick by topic type:
+
+- **default (lexical)**: best for specific phrases (e.g. `dwp cyber incident`).
+  Matches articles that share the topic's words.
+- **`--semantic`**: best for broad or conceptual topics (e.g. `politics`).
+  Matches by meaning using a small local embedding model
+  (`sentence-transformers`, no API key). Weaker on exact phrases, where a
+  polysemous word can pull in off-topic stories.
+
+`--limit` caps the number of groups (default 10); `--min-score` is the
+relevance floor (default 0.05 lexical, 0.22 semantic).
+

@@ -5,3 +5,7 @@ __pycache__/
 *.pyc
 cdk.out/
 dist/
+
+# newsbox local service
+newsbox/newsbox.log
+newsbox/newsbox.pid
