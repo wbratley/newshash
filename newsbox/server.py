@@ -183,7 +183,11 @@ class Handler(BaseHTTPRequestHandler):
     def _news(self, params: dict) -> None:
         topic = (params.get("topic", [""])[0] or "").strip()
         limit = min(MAX_LIMIT, max(1, _parse_int(params, "limit", DEFAULT_LIMIT)))
-        hours = min(MAX_HOURS, max(0, _parse_int(params, "hours", DEFAULT_HOURS)))
+        # "Today's top stories" wants a tight window; a topic search does not
+        # (a story from two days ago is still the story), so it defaults to
+        # the maximum unless the client asks for a specific window.
+        default_hours = MAX_HOURS if topic else DEFAULT_HOURS
+        hours = min(MAX_HOURS, max(0, _parse_int(params, "hours", default_hours)))
         self.cache.refresh_if_empty()
         stories, _ = self.cache.get()
         if not stories:
