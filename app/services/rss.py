@@ -85,7 +85,8 @@ async def fetch_all_feeds(sources: list[dict] | None = None) -> list[RawStory]:
     sources); newsbox/search pass a group's outlets or all_sources()."""
     sources = SOURCES if sources is None else sources
     async with httpx.AsyncClient(
-        headers={"User-Agent": "Newshash/1.0 RSS reader"}
+        headers={"User-Agent": "Newshash/1.0 RSS reader"},
+        follow_redirects=True,  # several feeds (Guardian sections, TechCrunch) redirect
     ) as client:
         results = await asyncio.gather(
             *[_fetch_feed(client, source) for source in sources]

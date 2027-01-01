@@ -53,7 +53,7 @@ REFRESH_SECONDS = 600  # re-poll the feeds at most every 10 minutes
 MAX_LIMIT = 10
 DEFAULT_LIMIT = 8
 DEFAULT_HOURS = 24
-MAX_HOURS = 168  # seven days; feeds rarely hold more
+MAX_HOURS = 336  # fourteen days: feeds hold their latest N items regardless of age
 MAX_ARTICLES_PER_CLUSTER = 8
 MAX_SUMMARY_CHARS = 300
 

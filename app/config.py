@@ -92,10 +92,16 @@ EXTRA_SOURCES: list[dict] = [
         "feed_url": "https://feeds.bbci.co.uk/news/technology/rss.xml",
     },
     {
-        "outlet": "The Verge",
+        "outlet": "The Guardian Tech",
         "group": "tech",
         "lean": "tech",
-        "feed_url": "https://www.theverge.com/rss/index.xml",
+        "feed_url": "https://www.theguardian.com/uk/technology/rss",
+    },
+    {
+        "outlet": "The Verge AI",
+        "group": "tech",
+        "lean": "tech",
+        "feed_url": "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml",
     },
     {
         "outlet": "Ars Technica",
@@ -108,6 +114,18 @@ EXTRA_SOURCES: list[dict] = [
         "group": "tech",
         "lean": "tech",
         "feed_url": "https://www.wired.com/feed/rss",
+    },
+    {
+        "outlet": "TechCrunch",
+        "group": "tech",
+        "lean": "tech",
+        "feed_url": "https://techcrunch.com/feed/",
+    },
+    {
+        "outlet": "404 Media",
+        "group": "tech",
+        "lean": "tech",
+        "feed_url": "https://www.404media.co/rss/",
     },
     {
         "outlet": "BBC World",
@@ -145,7 +163,7 @@ SOURCE_GROUPS: list[dict] = [
     {
         "id": "tech",
         "name": "Technology",
-        "description": "BBC Technology, The Verge, Ars Technica, Wired: AI, software, gadgets, tech companies.",
+        "description": "BBC, Guardian and Verge tech desks, Ars Technica, Wired, TechCrunch, 404 Media: AI, software, gadgets, tech companies.",
     },
     {
         "id": "world",
