@@ -17,12 +17,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from app.config import SOURCES
+from app.config import SOURCE_GROUPS, sources_for_group
 from app.services.clustering import cluster_stories
 from app.services.ranking import cluster_text, rank_clusters
 from app.services.rss import RawStory, fetch_all_feeds
 
-_OUTLET_ORDER = {s["outlet"]: i for i, s in enumerate(SOURCES)}
+_OUTLET_ORDER = {s["outlet"]: i for i, s in enumerate(sources_for_group("all"))}
 
 
 def _cluster_embed_text(cluster: list[RawStory]) -> str:
@@ -64,6 +64,7 @@ def print_by_outlet(
     ranked: list[tuple[float, list[RawStory]]],
     min_score: float,
     max_per_outlet: int,
+    sources: list[dict],
 ) -> None:
     """What each outlet is reporting on the topic.
 
@@ -84,11 +85,11 @@ def print_by_outlet(
     total_articles = sum(len(v) for v in by_outlet.values())
     print(f"{topic!r} — coverage by outlet")
     print(
-        f"{len(by_outlet)}/{len(SOURCES)} outlets reporting, "
+        f"{len(by_outlet)}/{len(sources)} outlets reporting, "
         f"{total_articles} matched articles\n"
     )
 
-    for source in SOURCES:  # SOURCES is ordered left → right
+    for source in sources:  # spectrum sources are ordered left → right
         outlet, lean = source["outlet"], source["lean"]
         stories = by_outlet.get(outlet, [])
         if not stories:
@@ -129,6 +130,11 @@ async def main() -> None:
     parser.add_argument("topic", nargs="+", help="topic to search for, e.g. rail strikes")
     parser.add_argument("--limit", type=int, default=10, help="max clusters to show (default 10)")
     parser.add_argument(
+        "--group",
+        default="spectrum",
+        help="source group: " + ", ".join(g["id"] for g in SOURCE_GROUPS) + ", or all (default spectrum)",
+    )
+    parser.add_argument(
         "--semantic",
         action="store_true",
         help="rank by meaning (local embeddings) instead of shared words; "
@@ -155,7 +161,8 @@ async def main() -> None:
         else (0.22 if args.semantic else 0.05)
     )
 
-    stories = await fetch_all_feeds()
+    sources = sources_for_group(args.group)
+    stories = await fetch_all_feeds(sources)
     if not stories:
         sys.exit("No stories fetched — check the network or the feeds.")
 
@@ -166,7 +173,7 @@ async def main() -> None:
         else rank_clusters(topic, clusters)
     )
     if args.by_outlet:
-        print_by_outlet(topic, ranked, min_score, args.max_per_outlet)
+        print_by_outlet(topic, ranked, min_score, args.max_per_outlet, sources)
     else:
         print_results(topic, ranked, args.limit, min_score)
 

@@ -47,3 +47,28 @@ Two ranking modes — pick by topic type:
 `--limit` caps the number of groups (default 10); `--min-score` is the
 relevance floor (default 0.05 lexical, 0.22 semantic).
 
+### Source groups
+
+Outlets come in groups — `spectrum` (the ten UK papers, the default), `tech`
+(BBC Technology, Guardian Tech, The Verge AI, Ars Technica, Wired, TechCrunch, 404
+Media) and `world` (BBC World, BBC
+Business, Al Jazeera, NYT World). `--group tech` searches a group, `--group
+all` everything. The daily digest only ever uses `spectrum`.
+
+```bash
+python scripts/search_news.py "Anthropic" --group tech
+```
+
+### newsbox (local service)
+
+`newsbox/server.py` serves the same clustered feeds over HTTP for LAN clients
+(llmchat's news tool). `newsbox/run.sh` / `stop.sh` manage it; log in
+`newsbox/newsbox.log`.
+
+- `GET /news?topic=&limit=&hours=&group=` — clusters ranked by relevance to
+  the topic, or today's top clusters without one. `group` defaults to
+  `spectrum`; `hours` defaults to 24 for top stories and 336 (14 days) for a topic
+  search — feeds hold their latest N items regardless of age.
+- `GET /groups` — the groups and their outlets.
+- `GET /health` — story count, outlets, cache age.
+

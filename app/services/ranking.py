@@ -24,12 +24,16 @@ def required_coverage(words: set[str]) -> float:
     return 1.0 if len(words) <= 3 else TOPIC_MIN_COVERAGE
 
 _STOP_WORDS = set(__import__("sklearn").feature_extraction.text.ENGLISH_STOP_WORDS)
-_WORD = __import__("re").compile(r"[a-z]{3,}")
+_WORD = __import__("re").compile(r"[a-z]{2,}")  # 2 so acronyms like AI, UN, NHS count
+
+
+def _tokens(text: str) -> set[str]:
+    return set(_WORD.findall(text.lower()))
 
 
 def topic_words(topic: str) -> set[str]:
     """Content words of a topic (lower-cased, stop words dropped)."""
-    return {w for w in _WORD.findall(topic.lower()) if w not in _STOP_WORDS}
+    return {w for w in _tokens(topic) if w not in _STOP_WORDS}
 
 
 def topic_coverage(topic: str, cluster: list[RawStory]) -> float:
@@ -39,22 +43,22 @@ def topic_coverage(topic: str, cluster: list[RawStory]) -> float:
     words = topic_words(topic)
     if not words:
         return 1.0
-    text = " ".join(f"{s['title']} {s['summary'] or ''}".lower() for s in cluster)
-    present = sum(1 for w in words if w in text)
-    return present / len(words)
+    # Token membership, not substring: "ai" must not match "said", "budget"
+    # must not match "low-budget" is unavoidable token-wise (same word).
+    text = _tokens(" ".join(f"{s['title']} {s['summary'] or ''}" for s in cluster))
+    return len(words & text) / len(words)
 
 
 def cluster_text(cluster: list[RawStory]) -> str:
-    """One search document per cluster: headlines, feed summaries, and any
-    full text the feed already provided (no extra scraping)."""
-    parts: list[str] = []
-    for story in cluster:
-        parts.append(story["title"])
-        if story["summary"]:
-            parts.append(story["summary"])
-        if story["body"]:
-            parts.append(story["body"])
-    return " ".join(parts)
+    """One search document per cluster: headlines and feed summaries only.
+
+    Bodies are excluded on purpose: TF-IDF cosine between a 1-3 word topic and
+    a multi-KB document is tiny even for an exact title match (well under the
+    0.05 floor), which is how an "Anthropic" story titled "Anthropic's internal
+    AI agents…" scored as irrelevant. Short documents keep the cosine
+    meaningful; the coverage gate handles relevance, the cosine orders.
+    """
+    return " ".join(f"{s['title']} {s['summary'] or ''}".strip() for s in cluster)
 
 
 def rank_clusters(topic: str, clusters: list[list[RawStory]]) -> list[tuple[float, list[RawStory]]]:
