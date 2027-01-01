@@ -6,9 +6,14 @@ every outlet's RSS feed (cached [REFRESH_SECONDS] seconds), articles that
 cover the same event are clustered (TF-IDF on titles, same as the daily
 digest), and requests are served from that cache:
 
-    GET /news?topic=&limit=&hours=
+    GET /news?topic=&limit=&hours=&group=
         topic  -> clusters ranked by relevance to the topic (best first)
         (none) -> today's top clusters, largest / most cross-outlet first
+        group  -> source group (default "spectrum"; see GET /groups)
+        hours  -> look-back window (default 24 for top stories, 168 for a
+                  topic search; max MAX_HOURS)
+    GET /groups
+        the source groups newsbox can serve, with their outlets
     GET /health
         feed status (story count, outlets, cache age)
 
@@ -35,7 +40,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import asyncio
 
-from app.config import SOURCES
+from app.config import SOURCE_GROUPS, all_sources, group_ids, sources_for_group
 from app.services.clustering import cluster_stories
 from app.services.ranking import LEXICAL_MIN_SCORE, rank_clusters
 from app.services.rss import RawStory, fetch_all_feeds
@@ -48,11 +53,11 @@ REFRESH_SECONDS = 600  # re-poll the feeds at most every 10 minutes
 MAX_LIMIT = 10
 DEFAULT_LIMIT = 8
 DEFAULT_HOURS = 24
-MAX_HOURS = 72
+MAX_HOURS = 168  # seven days; feeds rarely hold more
 MAX_ARTICLES_PER_CLUSTER = 8
 MAX_SUMMARY_CHARS = 300
 
-_OUTLET_ORDER = {s["outlet"]: i for i, s in enumerate(SOURCES)}
+_OUTLET_ORDER = {s["outlet"]: i for i, s in enumerate(all_sources())}
 
 
 class FeedCache:
@@ -76,7 +81,7 @@ class FeedCache:
                 return
             self._refreshing = True
         try:
-            stories = asyncio.run(fetch_all_feeds())
+            stories = asyncio.run(fetch_all_feeds(all_sources()))
             with self._lock:
                 self._stories = stories
                 self._fetched_at = time.monotonic()
@@ -108,8 +113,10 @@ def _parse_int(params: dict, key: str, default: int) -> int:
         return default
 
 
-def build_news_payload(topic: str, limit: int, hours: int, cache: FeedCache) -> dict:
+def build_news_payload(topic: str, limit: int, hours: int, cache: FeedCache, group: str = "spectrum") -> dict:
     stories, fetched_at = cache.get()
+    outlets_in_group = {s["outlet"] for s in sources_for_group(group)}
+    stories = [s for s in stories if s["outlet"] in outlets_in_group]
     stories = _filter_recent(stories, hours)
     outlets = {s["outlet"] for s in stories}
     clusters = cluster_stories(stories)
@@ -122,6 +129,7 @@ def build_news_payload(topic: str, limit: int, hours: int, cache: FeedCache) -> 
     return {
         "generated": _iso(fetched_at),
         "topic": topic or None,
+        "group": group,
         "outlets": len(outlets),
         "total_stories": len(stories),
         "clusters": [_cluster_payload(c) for c in selected],
@@ -175,6 +183,8 @@ class Handler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         if parsed.path == "/health":
             self._health()
+        elif parsed.path == "/groups":
+            self._groups()
         elif parsed.path == "/news":
             self._news(parse_qs(parsed.query))
         else:
@@ -182,6 +192,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def _news(self, params: dict) -> None:
         topic = (params.get("topic", [""])[0] or "").strip()
+        group = (params.get("group", ["spectrum"])[0] or "spectrum").strip()
+        if group not in (*group_ids(), "all"):
+            self._send(400, {"error": f"unknown group {group!r}", "groups": group_ids()})
+            return
         limit = min(MAX_LIMIT, max(1, _parse_int(params, "limit", DEFAULT_LIMIT)))
         # "Today's top stories" wants a tight window; a topic search does not
         # (a story from two days ago is still the story), so it defaults to
@@ -193,7 +207,23 @@ class Handler(BaseHTTPRequestHandler):
         if not stories:
             self._send(503, {"error": "no feeds available yet (first fetch still running)"})
             return
-        self._send(200, build_news_payload(topic, limit, hours, self.cache))
+        self._send(200, build_news_payload(topic, limit, hours, self.cache, group))
+
+    def _groups(self) -> None:
+        self._send(
+            200,
+            {
+                "groups": [
+                    {
+                        "id": g["id"],
+                        "name": g["name"],
+                        "description": g["description"],
+                        "outlets": [s["outlet"] for s in sources_for_group(g["id"])],
+                    }
+                    for g in SOURCE_GROUPS
+                ]
+            },
+        )
 
     def _health(self) -> None:
         stories, fetched_at = self.cache.get()
@@ -209,7 +239,7 @@ class Handler(BaseHTTPRequestHandler):
                 "stories": len(stories),
                 "outlets": len({s["outlet"] for s in stories}),
                 "age_seconds": age,
-                "sources": [s["outlet"] for s in SOURCES],
+                "sources": [s["outlet"] for s in all_sources()],
             },
         )
 
@@ -229,7 +259,7 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     server = ThreadingHTTPServer((HOST, PORT), Handler)
     server.daemon_threads = True
-    logger.info("newsbox serving on %s:%d (%d outlets)", HOST, PORT, len(SOURCES))
+    logger.info("newsbox serving on %s:%d (%d outlets)", HOST, PORT, len(all_sources()))
     try:
         server.serve_forever()
     except KeyboardInterrupt:

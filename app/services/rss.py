@@ -80,12 +80,15 @@ def _content_encoded(entry) -> str:
     return ""
 
 
-async def fetch_all_feeds() -> list[RawStory]:
+async def fetch_all_feeds(sources: list[dict] | None = None) -> list[RawStory]:
+    """Fetch every feed. Defaults to the political spectrum (the digest's
+    sources); newsbox/search pass a group's outlets or all_sources()."""
+    sources = SOURCES if sources is None else sources
     async with httpx.AsyncClient(
         headers={"User-Agent": "Newshash/1.0 RSS reader"}
     ) as client:
         results = await asyncio.gather(
-            *[_fetch_feed(client, source) for source in SOURCES]
+            *[_fetch_feed(client, source) for source in sources]
         )
     stories: list[RawStory] = []
     for batch in results:
